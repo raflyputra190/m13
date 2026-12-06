@@ -5,14 +5,14 @@ class UserController {
   final CollectionReference _usersCollection =
       FirebaseFirestore.instance.collection('users');
 
-  // Mengambil semua data users secara real-time (Read)
+  // READ: Mengambil semua data users secara real-time
   Stream<QuerySnapshot> StreamUsers() {
     return _usersCollection
         .orderBy('createdAt', descending: true)
         .snapshots();
   }
 
-  // Menambahkan data user baru ke database (Create)
+  // CREATE: Menambahkan data user baru ke database
   Future<void> createUsers({
     required String name,
     required String description,
@@ -22,5 +22,18 @@ class UserController {
       'description': description,
       'createdAt': DateTime.now().toIso8601String(),
     });
+  }
+
+  // UPDATE: Mengubah data user berdasarkan document ID
+  Future<void> updateUser(String id, String name, String description) {
+    return _usersCollection.doc(id).update({
+      'name': name,
+      'description': description,
+    });
+  }
+
+  // DELETE: Menghapus document user berdasarkan ID
+  Future<void> deleteUser(String id) {
+    return _usersCollection.doc(id).delete();
   }
 }

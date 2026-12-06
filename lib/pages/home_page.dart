@@ -21,7 +21,16 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  void _showAddUserBottomSheet() {
+  // BottomSheet untuk Tambah (docId == null) dan Edit (docId != null)
+  void _showUserBottomSheet({
+    String? docId,
+    String? currentName,
+    String? currentDescription,
+  }) {
+    final isEdit = docId != null;
+    _nameController.text = currentName ?? '';
+    _descController.text = currentDescription ?? '';
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -40,7 +49,6 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Garis drag handle di bagian atas modal
               Container(
                 width: 40,
                 height: 4,
@@ -50,9 +58,9 @@ class _HomePageState extends State<HomePage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              const Text(
-                'Tambah User Baru',
-                style: TextStyle(
+              Text(
+                isEdit ? 'Edit User' : 'Tambah User Baru',
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -104,10 +112,18 @@ class _HomePageState extends State<HomePage> {
                       return;
                     }
 
-                    await _userController.createUsers(
-                      name: name,
-                      description: description,
-                    );
+                    if (isEdit) {
+                      await _userController.updateUser(
+                        docId,
+                        name,
+                        description,
+                      );
+                    } else {
+                      await _userController.createUsers(
+                        name: name,
+                        description: description,
+                      );
+                    }
 
                     _nameController.clear();
                     _descController.clear();
@@ -116,11 +132,40 @@ class _HomePageState extends State<HomePage> {
                       Navigator.pop(context);
                     }
                   },
-                  child: const Text('Save'),
+                  child: Text(isEdit ? 'Update' : 'Save'),
                 ),
               ),
             ],
           ),
+        );
+      },
+    );
+  }
+
+  // Dialog konfirmasi sebelum hapus data
+  void _showDeleteDialog(String docId, String name) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Hapus User'),
+          content: Text('Yakin mau menghapus "$name"?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              onPressed: () async {
+                await _userController.deleteUser(docId);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                }
+              },
+              child: const Text('Hapus'),
+            ),
+          ],
         );
       },
     );
@@ -165,7 +210,9 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.all(16),
             itemCount: docs.length,
             itemBuilder: (context, index) {
-              final data = docs[index].data() as Map<String, dynamic>;
+              final doc = docs[index];
+              final docId = doc.id;
+              final data = doc.data() as Map<String, dynamic>;
               final name = data['name'] ?? '-';
               final description = data['description'] ?? '-';
 
@@ -196,6 +243,23 @@ class _HomePageState extends State<HomePage> {
                     description,
                     style: const TextStyle(color: Colors.black54),
                   ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.blue),
+                        onPressed: () => _showUserBottomSheet(
+                          docId: docId,
+                          currentName: name,
+                          currentDescription: description,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () => _showDeleteDialog(docId, name),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -203,7 +267,7 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _showAddUserBottomSheet,
+        onPressed: () => _showUserBottomSheet(),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         shape: const CircleBorder(),
